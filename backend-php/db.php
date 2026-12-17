@@ -17,7 +17,8 @@ class DB
     {
         if (self::$pdo === null) {
             $c = self::$cfg['db'];
-            $dsn = "mysql:host={$c['host']};port={$c['port']};dbname={$c['name']};charset={$c['charset']}";
+            $port = $c['port'] ?? '3306';   // Arsys/hosting suele usar 3306
+            $dsn = "mysql:host={$c['host']};port={$port};dbname={$c['name']};charset={$c['charset']}";
             self::$pdo = new PDO($dsn, $c['user'], $c['pass'], [
                 PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

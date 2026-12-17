@@ -22,7 +22,7 @@ import { AuthService } from '@core/services/auth.service';
     TranslateModule
   ],
   template: `
-    <div class="login-wrapper">
+    <div class="login-wrapper" [style.background-image]="fondoLogin">
       <!-- Selector de idioma estilo ES | EU -->
       <div class="lang-switch" style="position:fixed; top:20px; right:24px; z-index:1000; display:flex; align-items:center; gap:8px;">
         <button type="button" class="lang-link" [class.active]="currentLang==='es'" (click)="cambiarIdioma('es')">ES</button>
@@ -115,8 +115,13 @@ import { AuthService } from '@core/services/auth.service';
       justify-content: center;
       padding: 24px;
       /* Degradado en la familia de azules del logotipo (sin foto: no se deforma) */
-      background: linear-gradient(135deg, rgba(232,244,251,0.35) 0%, rgba(191,224,242,0.3) 40%, rgba(111,184,222,0.25) 100%),
-            url('/assets/img/fondo.jpg') center/cover no-repeat fixed;
+      /* Degradado de reserva; la foto se añade en runtime con [style.background-image]
+         para que funcione al desplegar en una subcarpeta (base href). */
+      background: linear-gradient(135deg, rgba(232,244,251,0.35) 0%, rgba(191,224,242,0.3) 40%, rgba(111,184,222,0.25) 100%);
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
     }
     .login-wrapper > * { position: relative; z-index: 1; }
 
@@ -210,6 +215,9 @@ export class LoginComponent {
   private snackBar = inject(MatSnackBar);
   private translate = inject(TranslateService);
 
+  // Ruta RELATIVA (se resuelve contra <base href>), válida en la raíz y en subcarpetas
+  fondoLogin = "linear-gradient(135deg, rgba(232,244,251,0.35) 0%, rgba(191,224,242,0.3) 40%, rgba(111,184,222,0.25) 100%), url('assets/img/fondo.jpg')";
+
   hidePassword = true;
   loading = false;
   currentYear = new Date().getFullYear();
@@ -219,6 +227,11 @@ export class LoginComponent {
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(6)]]
   });
+
+  constructor() {
+    // Carga Google por adelantado para que el popup se abra al instante al pulsar
+    this.authService.precargarGoogle();
+  }
 
   cambiarIdioma(lang: string): void {
     this.currentLang = lang;

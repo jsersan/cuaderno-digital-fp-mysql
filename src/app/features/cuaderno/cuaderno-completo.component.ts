@@ -600,7 +600,8 @@ export class CuadernoCompletoComponent implements OnInit {
         moduloNombre: moduloNombreCompleto,
         cursoAcademico,
         evaluacion: etiquetaEval,
-        profesor: (user as any)?.nombre || user?.email || '',
+        profesor: [ (user as any)?.nombre, (user as any)?.apellidos ]
+        .filter(Boolean).join(' ').trim() || user?.email || '',
         alumnos: alumnos.map(a => ({ apellidos: a.apellidos, nombre: a.nombre, email: a.email, estado: a.estado, fotoUrl: (a as any).fotoUrl })),
         calificaciones: (califs || []).map((c: any) => ({ alumno: mapNombre(c.alumnoId), nota: c.notaFinal, aprobado: c.aprobado })),
         asistencia, detallePorAlumno, programacion, observaciones,

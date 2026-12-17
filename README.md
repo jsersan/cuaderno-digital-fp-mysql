@@ -204,3 +204,4 @@ Todas las rutas de datos requieren `Authorization: Bearer <token>`.
 - El script `deploy` (`firebase deploy`) del `package.json` es un resto de la
   versión Firebase y ya no aplica en esta variante MySQL.
 - Autoría y uso docente: José María Serrano (CIFP Zornotza).
+# cuaderno-digital-fp-mysql

@@ -8,6 +8,10 @@
 
 declare(strict_types=1);
 
+// TEMPORAL (diagnóstico): QUITAR estas dos líneas en cuanto se vea el error
+ini_set('display_errors', '1');
+error_reporting(E_ALL);
+
 // ---------- CORS (antes de cargar nada más) ----------
 $__allowed = ['http://localhost:4200', 'http://127.0.0.1:4200'];
 $__origin  = $_SERVER['HTTP_ORIGIN'] ?? '';

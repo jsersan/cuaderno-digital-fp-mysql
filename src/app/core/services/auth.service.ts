@@ -16,6 +16,8 @@ export class AuthService {
   private router = inject(Router);
   private base = (environment as any).apiUrl?.replace(/\/$/, '') || '';
 
+  private googleScript: Promise<void> | null = null;
+
   private currentUserSubject = new BehaviorSubject<Usuario | null>(null);
   public currentUser$ = this.currentUserSubject.asObservable();
 
@@ -56,11 +58,85 @@ export class AuthService {
   }
 
   /**
-   * El acceso con Google requería Firebase. Con el backend local no está
-   * disponible; se mantiene el método para no romper la pantalla de login.
+   * Acceso con Google (Google Identity Services).
+   * 1) Popup de Google -> access_token.
+   * 2) El backend (auth/google) lo verifica con Google y devuelve NUESTRO token de sesión.
+   * Solo entran cuentas ya dadas de alta (o cualquiera si el servidor tiene
+   * google_auto_registro = true).
    */
   async loginConGoogle(): Promise<void> {
-    throw new Error('El acceso con Google no está disponible con el servidor local. Usa email y contraseña.');
+    const clientId = (environment as any).googleClientId as string | undefined;
+    if (!clientId || clientId.startsWith('PEGA_')) {
+      throw new Error('El acceso con Google no está configurado todavía (falta googleClientId).');
+    }
+    try {
+      const accessToken = await this.obtenerAccessTokenGoogle(clientId);
+      const res = await this.fetchJson('POST', 'auth/google', { accessToken });
+      this.setToken(res.token);
+      this.currentUserSubject.next(res.user as Usuario);
+      this.router.navigate(['/dashboard']);
+    } catch (error: any) {
+      throw this.handleGoogleError(error);
+    }
+  }
+
+  /** Carga el script de Google con antelación (así el popup no lo bloquea el navegador). */
+  precargarGoogle(): void {
+    this.cargarScriptGoogle().catch(() => { /* se reintenta al pulsar el botón */ });
+  }
+
+  private cargarScriptGoogle(): Promise<void> {
+    const w = window as any;
+    if (w.google?.accounts?.oauth2) return Promise.resolve();
+    if (this.googleScript) return this.googleScript;
+
+    this.googleScript = new Promise<void>((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.defer = true;
+      s.onload = () => resolve();
+      s.onerror = () => {
+        this.googleScript = null;
+        reject(new Error('No se pudo cargar Google. Revisa tu conexión o el bloqueador de contenido.'));
+      };
+      document.head.appendChild(s);
+    });
+    return this.googleScript;
+  }
+
+  private async obtenerAccessTokenGoogle(clientId: string): Promise<string> {
+    await this.cargarScriptGoogle();
+    const google = (window as any).google;
+
+    return new Promise<string>((resolve, reject) => {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'openid email profile',
+        prompt: 'select_account',
+        callback: (resp: any) => {
+          if (resp?.error || !resp?.access_token) {
+            reject(new Error(resp?.error_description || 'Google no devolvió el acceso.'));
+          } else {
+            resolve(resp.access_token);
+          }
+        },
+        error_callback: (err: any) => {
+          const msg =
+            err?.type === 'popup_closed' ? 'Has cerrado la ventana de Google.' :
+            err?.type === 'popup_failed_to_open' ? 'El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes e inténtalo de nuevo.' :
+            'No se pudo completar el acceso con Google.';
+          reject(new Error(msg));
+        }
+      });
+      client.requestAccessToken();
+    });
+  }
+
+  private handleGoogleError(error: any): Error {
+    if (error?.status === 401) return new Error('No se pudo validar tu cuenta de Google. Inténtalo de nuevo.');
+    // 403 (no dada de alta / desactivada / correo sin verificar) y 503 traen mensaje claro del servidor
+    return new Error(error?.message || 'Error al acceder con Google.');
   }
 
   async register(email: string, password: string, userData: Partial<Usuario>): Promise<void> {
